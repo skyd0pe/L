@@ -229,17 +229,17 @@ private fun MonthWidget() {
     val todayNum = today.get(Calendar.DAY_OF_MONTH)
 
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            WidgetTitle(
+        Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(
                 SimpleDateFormat("LLLL yyyy", Locale.getDefault()).format(month.time).lowercase(),
-                Modifier.weight(1f).tap { offset = 0 },
+                12.sp, Modifier.weight(1f).tap { offset = 0 }, color = Mono.dim, letterSpacing = 1.sp,
             )
-            T("‹", 18.sp, Modifier.tap { offset-- }.padding(horizontal = 14.dp, vertical = 2.dp), color = Mono.dim)
-            T("›", 18.sp, Modifier.tap { offset++ }.padding(horizontal = 14.dp, vertical = 2.dp), color = Mono.dim)
+            T("‹", 18.sp, Modifier.tap { offset-- }.padding(horizontal = 14.dp), color = Mono.dim)
+            T("›", 18.sp, Modifier.tap { offset++ }.padding(horizontal = 14.dp), color = Mono.dim)
         }
         val names = (0 until 7).map { i ->
             val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_WEEK, (first - 1 + i) % 7 + 1) }
-            SimpleDateFormat("EEEEE", Locale.getDefault()).format(c.time).uppercase()
+            SimpleDateFormat("EEE", Locale.getDefault()).format(c.time).take(1).uppercase()
         }
         Row(Modifier.fillMaxWidth()) {
             names.forEach { n ->

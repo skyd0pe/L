@@ -93,7 +93,11 @@ object Apps {
 object Text {
     private val collator: Collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
 
-    fun sort(apps: List<AppEntry>): List<AppEntry> = apps.sortedWith { a, b -> collator.compare(a.label, b.label) }
+    /** Orden alfabético sin tildes ni mayúsculas, con el espacio antes que las letras ("Age of…" antes que "AgendaPro"). */
+    fun sort(apps: List<AppEntry>): List<AppEntry> =
+        apps.map { it to normalize(it.label) }
+            .sortedWith { a, b -> a.second.compareTo(b.second).takeIf { it != 0 } ?: collator.compare(a.first.label, b.first.label) }
+            .map { it.first }
 
     fun normalize(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFD)

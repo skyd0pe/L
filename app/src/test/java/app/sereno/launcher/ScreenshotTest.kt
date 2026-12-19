@@ -1,6 +1,7 @@
 package app.sereno.launcher
 
 import android.content.ComponentName
+import android.os.Looper
 import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
@@ -26,13 +27,14 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Dibuja cada pantalla con apps de ejemplo y guarda la imagen en captures/. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w411dp-h914dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "es-rAR-w411dp-h914dp-xxhdpi")
 class ScreenshotTest {
 
     private fun app(name: String, installedDaysAgo: Int = 400) = AppEntry(
@@ -55,6 +57,13 @@ class ScreenshotTest {
             "Netflix", "Notas", "Photos", "Play Store", "Reloj", "Teléfono", "Telegram", "YouTube",
         )
         val apps = names.map { app(it) } + app("Hollow Knight Silksong", installedDaysAgo = 1)
+        // Que termine la carga real (vacía en Robolectric) antes de poner las apps de ejemplo.
+        repeat(40) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            if (Apps.loaded) return@repeat
+            Thread.sleep(50)
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
         Apps.list = apps
         Apps.loaded = true
         Store.favorites.toList().forEach { Store.removeFavorite(it) }
