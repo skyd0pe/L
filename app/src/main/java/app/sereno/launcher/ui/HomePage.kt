@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.sereno.launcher.R
@@ -52,7 +56,8 @@ import app.sereno.launcher.system.rememberNow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.sin
+import java.util.Calendar
+import kotlin.math.hypot
 
 @Composable
 fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
@@ -94,24 +99,28 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
     ) {
         val h = maxHeight
         Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(h * 0.05f))
-            Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
-                if (Store.showBattery) {
-                    BatteryArc(battery, Modifier.size(width = 40.dp, height = 20.dp).tap { Launch.battery(context) })
-                }
-            }
-            Spacer(Modifier.height(h * 0.04f))
+            Spacer(Modifier.height(h * 0.055f))
 
-            // Reloj: un toque abre las alarmas.
-            T(
-                clockText(context, now), sizes.clock,
-                Modifier.align(Alignment.CenterHorizontally).tap { Launch.alarms(context) }.padding(horizontal = 12.dp),
-                weight = FontWeight.Medium,
-            )
-            T(
-                SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(now)), sizes.date,
-                Modifier.align(Alignment.CenterHorizontally).tap { Launch.calendar(context) }.padding(horizontal = 12.dp, vertical = 4.dp),
-            )
+            // Hora y fecha dentro del círculo de batería.
+            // Tocar la hora abre las alarmas; la fecha, el calendario; el resto del círculo, la batería.
+            ClockRing(
+                battery = battery,
+                showBattery = Store.showBattery,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                onTap = { Launch.battery(context) },
+            ) {
+                T(
+                    clockText(context, now), sizes.clock,
+                    Modifier.tap { Launch.alarms(context) },
+                    weight = FontWeight.Medium,
+                )
+                T(
+                    dateText(now), sizes.date,
+                    Modifier.tap { Launch.calendar(context) }.padding(top = 2.dp),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+
             val alarm = nextAlarm
             if (Store.showAlarm && alarm != null) {
                 Row(
@@ -179,31 +188,73 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
     }
 }
 
-/** Un arco fino que se completa con la carga de la batería; late suave mientras carga. */
+/**
+ * Un círculo fino alrededor de la hora y la fecha: lleno con la batería al 100 %,
+ * se va borrando en sentido antihorario a medida que baja. Late suave mientras carga.
+ * El tamaño se calcula una sola vez con la fecha más larga posible, así no cambia día a día.
+ */
 @Composable
-fun BatteryArc(battery: Battery, modifier: Modifier = Modifier) {
-    val pulse = if (battery.charging && !battery.full) {
+private fun ClockRing(
+    battery: Battery,
+    showBattery: Boolean,
+    modifier: Modifier,
+    onTap: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val sizes = LocalSizes.current
+    val font = LocalFont.current
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val locale = Locale.getDefault()
+    val diameter = remember(sizes, font, locale, density) {
+        val clockStyle = TextStyle(fontSize = sizes.clock, fontFamily = font, fontWeight = FontWeight.Medium)
+        val dateStyle = TextStyle(fontSize = sizes.date, fontFamily = font)
+        val clock = measurer.measure("00:00", clockStyle).size
+        val cal = Calendar.getInstance()
+        fun widest(pattern: String, field: Int, count: Int): String = (0 until count).map { i ->
+            cal.set(Calendar.DAY_OF_MONTH, 1)
+            cal.set(field, if (field == Calendar.DAY_OF_WEEK) i + 1 else i)
+            SimpleDateFormat(pattern, locale).format(cal.time)
+        }.maxBy { measurer.measure(it, dateStyle).size.width }
+        val longest = "${widest("EEEE", Calendar.DAY_OF_WEEK, 7)}, 30 ${widest("MMMM", Calendar.MONTH, 12)}"
+        val date = measurer.measure(longest, dateStyle).size
+        with(density) {
+            val gap = 2.dp.toPx()
+            val halfH = (clock.height + gap + date.height) / 2f
+            // Las letras no llenan la caja entera: se mide hasta donde llega la tinta.
+            val clockCorner = hypot(clock.width / 2f, halfH - clock.height * 0.18f)
+            val dateCorner = hypot(date.width / 2f, halfH - date.height * 0.25f)
+            (2 * (maxOf(clockCorner, dateCorner) + 14.dp.toPx())).toDp()
+        }
+    }
+    val pulse = if (showBattery && battery.charging && !battery.full) {
         val t = rememberInfiniteTransition(label = "carga")
         t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "pulso").value
     } else 1f
-    Canvas(modifier) {
-        val stroke = 1.7.dp.toPx()
-        val sweep = 110f
-        val radius = (size.width - stroke) / 2f / sin(Math.toRadians(sweep / 2.0)).toFloat()
-        val center = Offset(size.width / 2f, size.height / 2f - (radius * (1 - kotlin.math.cos(Math.toRadians(sweep / 2.0)).toFloat())) / 2f + radius)
-        val topLeft = Offset(center.x - radius, center.y - radius)
-        val arc = Size(radius * 2, radius * 2)
-        val start = -90f - sweep / 2
-        drawArc(Mono.faint, start, sweep, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
-        val level = battery.level.coerceIn(0, 100) / 100f
-        if (level > 0f) {
-            drawArc(
-                Mono.fg.copy(alpha = if (battery.level <= 15 && !battery.charging) 0.55f else pulse),
-                start, sweep * level, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round),
-            )
+
+    Box(modifier.size(diameter).tap(onClick = onTap), contentAlignment = Alignment.Center) {
+        if (showBattery) {
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 1.6.dp.toPx()
+                val level = battery.level.coerceIn(0, 100) / 100f
+                if (level > 0f) {
+                    drawArc(
+                        color = Mono.fg.copy(alpha = pulse),
+                        startAngle = -90f,
+                        sweepAngle = 360f * level,
+                        useCenter = false,
+                        topLeft = Offset(stroke / 2, stroke / 2),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                }
+            }
         }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
     }
 }
+
+private fun dateText(now: Long) = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(now))
 
 private fun is24h(context: android.content.Context) = when (Store.clockFormat) {
     1 -> false

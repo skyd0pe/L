@@ -128,7 +128,7 @@ private fun MainSettings(go: (Screen) -> Unit, back: () -> Unit) {
         Section("inicio")
         NavRow("Apps de inicio", "${Store.favorites.size} de $MAX_FAVORITES") { go(Screen.Favorites) }
         ChoiceRow("Formato de hora", listOf("del sistema", "12 horas", "24 horas"), Store.clockFormat, onSelect = Store::changeClockFormat)
-        ToggleRow("Batería sobre el reloj", Store.showBattery, Store::changeShowBattery)
+        ToggleRow("Círculo de batería", Store.showBattery, Store::changeShowBattery)
         ToggleRow("Próxima alarma", Store.showAlarm, Store::changeShowAlarm)
         ToggleRow("Ocultar la barra de estado", Store.hideStatusBar, Store::changeHideStatusBar)
         ChoiceRow("Tamaño del texto", listOf("chico", "mediano", "grande"), Store.textSize, onSelect = Store::changeTextSize)

@@ -1,6 +1,8 @@
 package app.sereno.launcher
 
 import android.content.ComponentName
+import android.content.Intent
+import android.os.BatteryManager
 import android.os.Looper
 import android.os.Process
 import androidx.activity.ComponentActivity
@@ -27,6 +29,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -84,9 +87,25 @@ class ScreenshotTest {
         }
     }
 
+    private fun battery(level: Int) {
+        @Suppress("DEPRECATION")
+        RuntimeEnvironment.getApplication().sendStickyBroadcast(
+            Intent(Intent.ACTION_BATTERY_CHANGED)
+                .putExtra(BatteryManager.EXTRA_LEVEL, level)
+                .putExtra(BatteryManager.EXTRA_SCALE, 100)
+        )
+    }
+
     @Test
-    fun home() = captureRoboImage("captures/1-inicio.png") {
-        Frame { HomePage(reset = 0, onSwipeUp = {}) }
+    fun home() {
+        battery(35)
+        captureRoboImage("captures/1-inicio.png") { Frame { HomePage(reset = 0, onSwipeUp = {}) } }
+    }
+
+    @Test
+    fun homeFull() {
+        battery(100)
+        captureRoboImage("captures/1-inicio-llena.png") { Frame { HomePage(reset = 0, onSwipeUp = {}) } }
     }
 
     @Test
