@@ -1,0 +1,370 @@
+package app.sereno.launcher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.sereno.launcher.R
+import app.sereno.launcher.SettingsActivity
+import app.sereno.launcher.data.AppEntry
+import app.sereno.launcher.data.Apps
+import app.sereno.launcher.data.Folder
+import app.sereno.launcher.data.Store
+import app.sereno.launcher.data.Text
+import app.sereno.launcher.system.Launch
+import kotlinx.coroutines.launch
+
+private sealed interface Item {
+    val key: String
+}
+
+private data class HeaderItem(override val key: String, val text: String) : Item
+private data class AppItem(override val key: String, val app: AppEntry, val indent: Boolean = false) : Item
+private data class FolderItem(override val key: String, val folder: Folder, val open: Boolean, val count: Int) : Item
+private data class DividerItem(override val key: String) : Item
+private data class ActionItem(override val key: String, val text: String, val run: () -> Unit) : Item
+
+private const val RECENT_DAYS = 3L
+
+/**
+ * Menú de apps: buscador, instaladas recientemente, carpetas y la lista
+ * alfabética con su índice de letras a la derecha.
+ */
+@Composable
+fun DrawerPage(visible: Boolean, searchSignal: Int) {
+    val context = LocalContext.current
+    val sizes = LocalSizes.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val focus = remember { FocusRequester() }
+
+    var query by remember { mutableStateOf("") }
+    var menuApp by remember { mutableStateOf<AppEntry?>(null) }
+    var menuFolder by remember { mutableStateOf<Folder?>(null) }
+    var scrubLetter by remember { mutableStateOf<String?>(null) }
+
+    fun reset() {
+        query = ""
+        focusManager.clearFocus()
+        keyboard?.hide()
+    }
+
+    fun open(app: AppEntry) {
+        Launch.app(context, app)
+        reset()
+    }
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            if (Store.autoKeyboard) {
+                runCatching { focus.requestFocus() }
+                keyboard?.show()
+            }
+        } else {
+            reset()
+            menuApp = null
+            menuFolder = null
+            listState.scrollToItem(0)
+        }
+    }
+    LaunchedEffect(searchSignal) {
+        if (searchSignal > 0) {
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
+    }
+
+    // Filas e índice de letras. Se recalcula solo si algo cambió.
+    val apps = Apps.list
+    val labels = Store.labels
+    val hidden = Store.hidden
+    val folders = Store.folders
+    val expanded = Store.expanded
+    val showRecent = Store.showRecent
+    val searching = query.isNotBlank()
+
+    val sorted = remember(apps, labels) { Text.sort(apps) }
+    val (items, index) = remember(sorted, hidden, folders, expanded, showRecent, query) {
+        if (searching) searchItems(sorted, query, context) to emptyList<Pair<String, Int>>()
+        else listItems(sorted, hidden, folders, expanded, showRecent)
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .imePadding()
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                UnderlineField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    size = sizes.item,
+                    imeAction = ImeAction.Go,
+                    capitalize = false,
+                    focusRequester = focus,
+                    onAction = {
+                        val first = items.firstOrNull { it is AppItem } as? AppItem
+                        when {
+                            first != null -> open(first.app)
+                            query.isNotBlank() -> { Launch.webSearch(context, query); reset() }
+                        }
+                    },
+                )
+                Box(
+                    Modifier.size(48.dp).tap {
+                        if (searching) query = "" else {
+                            runCatching { focus.requestFocus() }
+                            keyboard?.show()
+                        }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (searching) R.drawable.ic_close else R.drawable.ic_search, size = 27.dp)
+                }
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 14.dp, end = 30.dp, top = 6.dp, bottom = 88.dp),
+            ) {
+                items(items, key = { it.key }, contentType = { it::class }) { item ->
+                    when (item) {
+                        is HeaderItem -> Box(Modifier.height(sizes.row), contentAlignment = Alignment.CenterStart) {
+                            T(item.text, sizes.item, color = Mono.soft)
+                        }
+
+                        is AppItem -> Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(sizes.row)
+                                .tap(onLongClick = { menuApp = item.app }) { open(item.app) }
+                                .padding(start = if (item.indent) 22.dp else 0.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val dim = searching && item.app.key in hidden
+                            T(item.app.label, sizes.item, Modifier.weight(1f, fill = false), color = if (dim) Mono.dim else Mono.fg)
+                            if (item.app.isWork) {
+                                Spacer(Modifier.width(10.dp))
+                                T("trabajo", sizes.small, color = Mono.dim)
+                            }
+                        }
+
+                        is FolderItem -> Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(sizes.row)
+                                .tap(onLongClick = { menuFolder = item.folder }) { Store.toggleFolder(item.folder.id) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            T(item.folder.name, sizes.item, Modifier.weight(1f))
+                            if (item.count == 0) T("vacía", sizes.small, Modifier.padding(end = 8.dp), color = Mono.dim)
+                            Icon(if (item.open) R.drawable.ic_expand_less else R.drawable.ic_expand_more, size = 28.dp)
+                        }
+
+                        is DividerItem -> Line(Modifier.padding(top = 8.dp, bottom = 8.dp))
+
+                        is ActionItem -> Box(
+                            Modifier.fillMaxWidth().height(sizes.row).tap { item.run(); reset() },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            T(item.text, sizes.date, color = Mono.dim)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!searching && index.size > 1) {
+            AlphabetIndex(
+                letters = index.map { it.first },
+                modifier = Modifier.align(Alignment.CenterEnd),
+                onScrub = { i ->
+                    scrubLetter = i?.let { index[it].first }
+                    if (i != null) scope.launch { listState.scrollToItem(index[i].second) }
+                },
+            )
+        }
+
+        if (!searching) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .size(52.dp)
+                    .tap { SettingsActivity.open(context, null) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(R.drawable.ic_settings, size = 27.dp)
+            }
+        }
+
+        scrubLetter?.let {
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .size(96.dp)
+                    .background(Mono.bg, RoundedCornerShape(4.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                T(it, 56.sp, weight = FontWeight.Light)
+            }
+        }
+    }
+
+    menuApp?.let { AppOptionsDialog(it, fromHome = false) { menuApp = null } }
+    menuFolder?.let { f -> FolderOptionsDialog(f) { menuFolder = null } }
+}
+
+private fun listItems(
+    sorted: List<AppEntry>,
+    hidden: Set<String>,
+    folders: List<Folder>,
+    expanded: Set<String>,
+    showRecent: Boolean,
+): Pair<List<Item>, List<Pair<String, Int>>> {
+    val items = ArrayList<Item>()
+    val index = ArrayList<Pair<String, Int>>()
+    fun mark(letter: String) {
+        if (index.lastOrNull()?.first != letter) index += letter to items.size
+    }
+
+    val visible = sorted.filter { it.key !in hidden }
+    val byKey = visible.associateBy { it.key }
+
+    if (showRecent) {
+        val cutoff = System.currentTimeMillis() - RECENT_DAYS * 24 * 60 * 60 * 1000
+        val recent = visible.filter { it.installTime > cutoff }.sortedByDescending { it.installTime }.take(3)
+        if (recent.isNotEmpty()) {
+            mark("-")
+            items += HeaderItem("header-recent", "Instaladas recientemente")
+            recent.forEach { items += AppItem("recent:${it.key}", it) }
+            items += DividerItem("divider-recent")
+        }
+    }
+
+    val inFolders = HashSet<String>()
+    val collator = java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY }
+    folders.sortedWith { a, b -> collator.compare(a.name, b.name) }.forEach { f ->
+        val children = Text.sort(f.apps.mapNotNull { byKey[it] })
+        inFolders += f.apps
+        mark(Text.initial(f.name))
+        val open = f.id in expanded
+        items += FolderItem("folder:${f.id}", f, open, children.size)
+        if (open) children.forEach { items += AppItem("in:${f.id}:${it.key}", it, indent = true) }
+    }
+
+    visible.filter { it.key !in inFolders }.forEach { app ->
+        mark(Text.initial(app.label))
+        items += AppItem("app:${app.key}", app)
+    }
+    return items to index
+}
+
+private fun searchItems(sorted: List<AppEntry>, query: String, context: android.content.Context): List<Item> {
+    val q = query.trim()
+    val matches = sorted
+        .map { it to Text.score(it.label, q) }
+        .filter { it.second > 0 }
+        .sortedByDescending { it.second } // estable: dentro del mismo puntaje queda el orden alfabético
+        .map { AppItem("found:${it.first.key}", it.first) }
+    return matches + listOf(
+        ActionItem("web", "buscar “$q” en la web") { Launch.webSearch(context, q) },
+        ActionItem("store", "buscar “$q” en Play Store") { Launch.playStore(context, q) },
+    )
+}
+
+/** Índice de letras: tocar o arrastrar salta a esa parte de la lista. */
+@Composable
+private fun AlphabetIndex(letters: List<String>, modifier: Modifier, onScrub: (Int?) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val scrub by rememberUpdatedState(onScrub)
+    var active by remember { mutableIntStateOf(-1) }
+    val rowHeight = 17.dp
+    Column(
+        modifier
+            .width(30.dp)
+            .pointerInput(letters) {
+                val h = rowHeight.toPx()
+                fun pick(y: Float) {
+                    val i = (y / h).toInt().coerceIn(0, letters.lastIndex)
+                    if (i != active) {
+                        active = i
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        scrub(i)
+                    }
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    pick(down.position.y)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        change.consume()
+                        pick(change.position.y)
+                    }
+                    active = -1
+                    scrub(null)
+                }
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        letters.forEachIndexed { i, letter ->
+            Box(Modifier.height(rowHeight).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                T(
+                    letter, if (i == active) 13.sp else 10.sp,
+                    color = if (active == -1 || i == active) Mono.fg else Mono.dim,
+                    weight = if (i == active) FontWeight.Medium else FontWeight.Normal,
+                )
+            }
+        }
+    }
+}

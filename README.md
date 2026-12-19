@@ -1,0 +1,40 @@
+# Sereno — launcher minimalista para Android
+
+Negro puro, texto blanco, tipografía Montserrat. Sin íconos de apps.
+
+## Páginas
+
+| Deslizar | Qué aparece |
+|---|---|
+| (inicio) | Batería en un arco fino, reloj, fecha, próxima alarma, tus apps favoritas, teléfono y cámara abajo |
+| → (dedo hacia la derecha) | Menú de apps: buscador, instaladas recientemente, carpetas, lista A–Z con índice de letras, ajustes |
+| ← (dedo hacia la izquierda) | Widgets: agenda, calendario, nota, tareas, batería y cualquier widget de Android, pintado en blanco y negro |
+
+Los lados se pueden invertir en Ajustes → Gestos.
+
+## Gestos y toques
+
+- **Reloj** → alarmas. **Fecha** → calendario. **Arco de batería** → uso de batería.
+- **Deslizar ↓** en el inicio → notificaciones. **Deslizar ↑** → menú de apps con el teclado abierto.
+- **Mantener presionada una app** → agregar/quitar del inicio, subir/bajar, mover a carpeta, renombrar, ocultar, información, desinstalar.
+- **Mantener presionado el fondo del inicio** → elegir apps de inicio, ajustes.
+- **Mantener presionada una carpeta** → renombrar o eliminar.
+- **Mantener presionado un widget** → subir, bajar, más alto/bajo, colores (monocromo, invertido u originales), quitar.
+- **Botón de inicio** o **atrás** → vuelve al inicio.
+
+## Compilar
+
+```sh
+./gradlew assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk
+```
+
+También lo compila GitHub Actions (`.github/workflows/apk.yml`) en cada push:
+el APK queda como artefacto `sereno-apk` del run.
+
+Capturas de cada pantalla sin teléfono (Robolectric): `./gradlew testDebugUnitTest` → `captures/`.
+
+La llave de firma (`app/sereno.keystore`) está en el repo a propósito: así cada versión nueva
+se instala encima de la anterior sin perder favoritos, carpetas ni widgets.
+
+La tipografía Montserrat se distribuye bajo la SIL Open Font License (`FONT_LICENSE_OFL.txt`).
