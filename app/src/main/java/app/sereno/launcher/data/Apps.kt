@@ -11,6 +11,9 @@ import android.os.UserManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
@@ -25,11 +28,20 @@ data class AppEntry(
     val systemLabel: String,
     val installTime: Long,
     val isWork: Boolean,
+    /** Número de serie del perfil (0 = el principal), para guardar la lista en disco. */
+    val serial: Long = 0,
 ) {
     val label: String get() = Store.labels[key] ?: systemLabel
 }
 
-/** Lista de apps instaladas, siempre al día gracias a LauncherApps. */
+/**
+ * Lista de apps instaladas, siempre al día gracias a LauncherApps.
+ *
+ * Leer la lista del sistema es lento (carga el nombre de cada app, a veces
+ * segundos), así que la última lista se guarda en disco y se muestra al
+ * instante cuando Android cerró el launcher en segundo plano; la lista
+ * fresca la reemplaza en cuanto está lista.
+ */
 object Apps {
     var list by mutableStateOf(listOf<AppEntry>()); internal set
     var loaded by mutableStateOf(false); internal set
@@ -37,9 +49,11 @@ object Apps {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private lateinit var appContext: Context
+    private val cacheFile get() = File(appContext.filesDir, "apps.json")
 
     fun init(context: Context) {
         appContext = context.applicationContext
+        readCache()
         val launcherApps = appContext.getSystemService(LauncherApps::class.java)
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String, user: UserHandle) = reload()
@@ -60,7 +74,57 @@ object Apps {
                 list = result
                 loaded = true
             }
+            runCatching { writeCache(result) }
         }
+    }
+
+    private fun readCache() {
+        val file = cacheFile
+        if (!file.exists()) return
+        runCatching {
+            val users = appContext.getSystemService(UserManager::class.java)
+            val me = Process.myUserHandle()
+            val array = JSONArray(file.readText())
+            val out = ArrayList<AppEntry>(array.length())
+            for (i in 0 until array.length()) {
+                val o = array.getJSONObject(i)
+                val serial = o.getLong("s")
+                val user = users.getUserForSerialNumber(serial) ?: continue
+                val cn = ComponentName(o.getString("p"), o.getString("c"))
+                out += AppEntry(
+                    key = "${cn.packageName}/${cn.className}#$serial",
+                    packageName = cn.packageName,
+                    component = cn,
+                    user = user,
+                    systemLabel = o.getString("l"),
+                    installTime = o.getLong("t"),
+                    isWork = user != me,
+                    serial = serial,
+                )
+            }
+            if (out.isNotEmpty()) {
+                list = out
+                loaded = true
+            }
+        }
+    }
+
+    private fun writeCache(apps: List<AppEntry>) {
+        val array = JSONArray()
+        apps.forEach {
+            array.put(
+                JSONObject()
+                    .put("p", it.component.packageName)
+                    .put("c", it.component.className)
+                    .put("s", it.serial)
+                    .put("l", it.systemLabel)
+                    .put("t", it.installTime)
+            )
+        }
+        // Se escribe aparte y se renombra: si el teléfono se apaga a mitad, queda la copia anterior entera.
+        val tmp = File(cacheFile.path + ".tmp")
+        tmp.writeText(array.toString())
+        tmp.renameTo(cacheFile)
     }
 
     fun find(key: String): AppEntry? = list.firstOrNull { it.key == key }
@@ -82,6 +146,7 @@ object Apps {
                     systemLabel = info.label?.toString()?.trim().orEmpty().ifEmpty { cn.packageName },
                     installTime = info.firstInstallTime,
                     isWork = user != me,
+                    serial = serial,
                 )
             }
         }

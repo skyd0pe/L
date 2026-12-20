@@ -1,4 +1,5 @@
-# Compila el launcher y deja el APK como artefacto descargable del run.
+# Compila el launcher en cada push. En main, además, publica la versión como
+# "release" con su APK: de ahí la baja el botón "Actualizar Sereno" de ajustes.
 name: APK
 
 on:
@@ -6,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -20,8 +21,17 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Compilar APK
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon -PbuildNumber=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: sereno-apk
           path: app/build/outputs/apk/release/*.apk
+      - name: Publicar la versión
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk sereno.apk
+          gh release create "v$BUILD" sereno.apk --title "Sereno $BUILD" --notes "$NOTES" --target "$GITHUB_SHA"

@@ -41,7 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -101,16 +101,24 @@ fun Icon(@DrawableRes id: Int, modifier: Modifier = Modifier, size: Dp = 24.dp, 
     )
 }
 
-/** Toque sin ondas de Material: el elemento se aclara un instante, nada más. */
+/**
+ * Toque sin ondas de Material: el elemento se apaga un instante, nada más.
+ * Se pinta un velo negro encima en vez de usar transparencia: así cada fila
+ * no necesita una capa gráfica propia, que el sistema puede tirar al pasar
+ * el launcher a segundo plano y dejar la fila en blanco hasta el próximo gesto.
+ */
 fun Modifier.tap(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val alpha by animateFloatAsState(if (pressed) 0.45f else 1f, tween(if (pressed) 60 else 220), label = "tap")
+    val veil by animateFloatAsState(if (pressed) 0.55f else 0f, tween(if (pressed) 60 else 220), label = "tap")
     Modifier
-        .alpha(alpha)
+        .drawWithContent {
+            drawContent()
+            if (veil > 0f) drawRect(Mono.bg.copy(alpha = veil))
+        }
         .combinedClickable(interactionSource = source, indication = null, onLongClick = onLongClick, onClick = onClick)
 }
 

@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import app.sereno.launcher.data.MAX_FAVORITES
 import app.sereno.launcher.data.Store
 import app.sereno.launcher.data.Text
 import app.sereno.launcher.system.Launch
+import app.sereno.launcher.system.Updater
 import app.sereno.launcher.system.rememberResumeCount
 
 private enum class Screen { Main, Favorites, Pick, Hidden }
@@ -150,10 +152,11 @@ private fun MainSettings(go: (Screen) -> Unit, back: () -> Unit) {
         NavRow("Apps ocultas", Store.hidden.size.toString()) { go(Screen.Hidden) }
 
         Section("sistema")
+        UpdateRow()
         NavRow("Launcher predeterminado", if (isDefault) "Sereno" else "otro") { Launch.homeSettings(context) }
 
         Spacer(Modifier.height(36.dp))
-        T("Sereno 1.0", 12.sp, color = Mono.dim)
+        T("Sereno, versión ${Updater.build(context)}", 12.sp, color = Mono.dim)
         T("Tipografía Montserrat, licencia SIL OFL.", 12.sp, color = Mono.dim)
         Spacer(Modifier.height(40.dp))
     }
@@ -296,6 +299,30 @@ private fun ChoiceRow(title: String, options: List<String>, selected: Int, hint:
             T(options[selected.coerceIn(0, options.lastIndex)], 15.sp, color = Mono.soft)
         }
         if (hint != null) T(hint, 12.sp, Modifier.padding(top = 4.dp), color = Mono.dim, maxLines = 2)
+    }
+}
+
+/** Buscar e instalar la última versión publicada en GitHub. Al abrir ajustes ya se fija sola. */
+@Composable
+private fun UpdateRow() {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { Updater.check(context) }
+    val state = Updater.state
+    val (value, note, action) = when (state) {
+        Updater.State.Idle -> Triple("buscar", null, { Updater.check(context) })
+        Updater.State.Checking -> Triple("buscando…", null, null)
+        Updater.State.UpToDate -> Triple("al día", null, { Updater.check(context) })
+        is Updater.State.Available -> Triple("instalar", "Hay una versión nueva (${state.build}). Se instala encima, sin perder favoritos, carpetas ni widgets.", { Updater.install(context, state) })
+        is Updater.State.Downloading -> Triple("bajando ${state.percent} %", null, null)
+        Updater.State.Installing -> Triple("instalando…", null, null)
+        is Updater.State.Failed -> Triple("reintentar", state.message, { Updater.check(context) })
+    }
+    Column(Modifier.fillMaxWidth().tap { action?.invoke() }.padding(vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T("Actualizar Sereno", 17.sp, Modifier.weight(1f).padding(end = 12.dp))
+            T(value, 15.sp, color = if (state is Updater.State.Available) Mono.fg else Mono.soft, weight = if (state is Updater.State.Available) FontWeight.Medium else FontWeight.Normal)
+        }
+        if (note != null) T(note, 12.sp, Modifier.padding(top = 4.dp), color = Mono.dim, maxLines = 3)
     }
 }
 

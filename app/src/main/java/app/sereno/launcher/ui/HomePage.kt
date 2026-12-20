@@ -134,14 +134,19 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
             }
 
             // Favoritos, centrados en el espacio libre y alineados a la izquierda.
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 18.dp)) {
-                    val favorites = Store.favorites.mapNotNull { Apps.find(it) }
+            // Cada uno se toca en todo el ancho de la pantalla, de borde a borde.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val favorites = Store.favorites.mapNotNull { Apps.find(it) }
+                // Con muchos favoritos y letra grande, las filas se achican para que entren todas.
+                val rowHeight = if (favorites.isEmpty()) sizes.row else minOf(sizes.row, maxHeight / favorites.size)
+                Column(Modifier.align(Alignment.CenterStart).fillMaxWidth()) {
                     favorites.forEach { app ->
                         Box(
                             Modifier
-                                .height(sizes.row)
-                                .tap(onLongClick = { menuApp = app }) { Launch.app(context, app) },
+                                .fillMaxWidth()
+                                .height(rowHeight)
+                                .tap(onLongClick = { menuApp = app }) { Launch.app(context, app) }
+                                .padding(horizontal = 18.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             T(app.label, sizes.item)
@@ -149,7 +154,11 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
                     }
                     if (favorites.isEmpty() && Apps.loaded) {
                         Box(
-                            Modifier.height(sizes.row).tap { SettingsActivity.open(context, SettingsActivity.FAVORITES) },
+                            Modifier
+                                .fillMaxWidth()
+                                .height(sizes.row)
+                                .tap { SettingsActivity.open(context, SettingsActivity.FAVORITES) }
+                                .padding(horizontal = 18.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             T("elegí tus apps de inicio", sizes.item, color = Mono.dim)

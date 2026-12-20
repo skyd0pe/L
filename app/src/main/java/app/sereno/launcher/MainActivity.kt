@@ -22,14 +22,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.sereno.launcher.data.Apps
 import app.sereno.launcher.data.Store
+import app.sereno.launcher.system.Updater
 import app.sereno.launcher.ui.DrawerPage
 import app.sereno.launcher.ui.HomePage
 import app.sereno.launcher.ui.Mono
@@ -79,6 +81,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         widgets.startListening()
+        Updater.checkIfDue(this)
     }
 
     override fun onStop() {
@@ -124,6 +127,9 @@ private fun LauncherRoot(host: WidgetHost, homePresses: Int, animate: () -> Bool
         if (pager.currentPage != 1) scope.launch { pager.animateScrollToPage(1) }
     }
 
+    // Al volver al launcher se repinta todo: Android pudo haber tirado lo dibujado mientras estaba en segundo plano.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { view.invalidate() }
+
     HorizontalPager(
         state = pager,
         modifier = Modifier.fillMaxSize().background(Mono.bg),
@@ -132,9 +138,12 @@ private fun LauncherRoot(host: WidgetHost, homePresses: Int, animate: () -> Bool
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer {
+                // La página que se va se apaga con un velo negro (sin capa gráfica aparte).
+                .drawWithContent {
+                    drawContent()
                     val distance = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue
-                    alpha = 1f - distance.coerceIn(0f, 1f) * 0.85f
+                    val veil = distance.coerceIn(0f, 1f) * 0.85f
+                    if (veil > 0f) drawRect(Mono.bg.copy(alpha = veil))
                 }
         ) {
             when (page) {

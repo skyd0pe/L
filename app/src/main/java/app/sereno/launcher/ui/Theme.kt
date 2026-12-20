@@ -45,9 +45,10 @@ val LocalFont = staticCompositionLocalOf<FontFamily> { Montserrat }
 val LocalSizes = staticCompositionLocalOf { sizesFor(1) }
 
 fun sizesFor(level: Int): Sizes = when (level) {
-    0 -> Sizes(item = 17.sp, row = 42.dp, clock = 36.sp, date = 11.sp, small = 11.sp)
-    2 -> Sizes(item = 22.sp, row = 52.dp, clock = 46.sp, date = 13.sp, small = 13.sp)
-    else -> Sizes(item = 19.sp, row = 46.dp, clock = 40.sp, date = 12.sp, small = 12.sp)
+    // row: alto de cada app en las listas, que es también su zona de toque.
+    0 -> Sizes(item = 17.sp, row = 50.dp, clock = 36.sp, date = 11.sp, small = 11.sp)
+    2 -> Sizes(item = 22.sp, row = 60.dp, clock = 46.sp, date = 13.sp, small = 13.sp)
+    else -> Sizes(item = 19.sp, row = 54.dp, clock = 40.sp, date = 12.sp, small = 12.sp)
 }
 
 @Composable

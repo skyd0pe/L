@@ -14,8 +14,11 @@ android {
         applicationId = "app.sereno.launcher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // GitHub Actions pasa el número de compilación (-PbuildNumber): cada versión es mayor
+        // que la anterior y el botón "Actualizar Sereno" sabe cuál es la nueva. A mano queda en 1.
+        val build = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
+        versionCode = build
+        versionName = "1.$build"
     }
 
     // Llave fija para que cada versión nueva se instale encima de la anterior

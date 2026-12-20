@@ -30,7 +30,15 @@ Los lados se pueden invertir en Ajustes → Gestos.
 ```
 
 También lo compila GitHub Actions (`.github/workflows/apk.yml`) en cada push:
-el APK queda como artefacto `sereno-apk` del run.
+el APK queda como artefacto `sereno-apk` del run. En `main`, además, cada compilación se publica
+como versión (release `vN`, con `sereno.apk`), numerada con el número del run.
+
+## Actualizar
+
+**Ajustes → sistema → Actualizar Sereno** busca la última versión publicada, la baja y la instala
+encima. Sereno también se fija solo cada algunas horas: cuando hay una nueva aparece un punto sobre
+el engranaje del menú de apps. La primera vez Android pide permitirle a Sereno instalar apps; desde
+la segunda actualización puede instalarse sin preguntar.
 
 Capturas de cada pantalla sin teléfono (Robolectric): `./gradlew testDebugUnitTest` → `captures/`.
 

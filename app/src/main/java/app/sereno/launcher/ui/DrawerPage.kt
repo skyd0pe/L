@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +51,7 @@ import app.sereno.launcher.data.Folder
 import app.sereno.launcher.data.Store
 import app.sereno.launcher.data.Text
 import app.sereno.launcher.system.Launch
+import app.sereno.launcher.system.Updater
 import kotlinx.coroutines.launch
 
 private sealed interface Item {
@@ -63,6 +65,8 @@ private data class DividerItem(override val key: String) : Item
 private data class ActionItem(override val key: String, val text: String, val run: () -> Unit) : Item
 
 private const val RECENT_DAYS = 3L
+private val EDGE = 14.dp        // margen del texto a la izquierda
+private val INDEX_ROOM = 30.dp  // lugar del índice de letras a la derecha
 
 /**
  * Menú de apps: buscador, instaladas recientemente, carpetas y la lista
@@ -169,14 +173,16 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                 }
             }
 
+            // Cada fila se toca en todo el ancho, de borde a borde; el texto guarda sus márgenes
+            // (a la derecha deja lugar para el índice de letras, que queda por encima).
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 14.dp, end = 30.dp, top = 6.dp, bottom = 88.dp),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp),
             ) {
                 items(items, key = { it.key }, contentType = { it::class }) { item ->
                     when (item) {
-                        is HeaderItem -> Box(Modifier.height(sizes.row), contentAlignment = Alignment.CenterStart) {
+                        is HeaderItem -> Box(Modifier.fillMaxWidth().height(sizes.row).padding(start = EDGE, end = INDEX_ROOM), contentAlignment = Alignment.CenterStart) {
                             T(item.text, sizes.item, color = Mono.soft)
                         }
 
@@ -185,7 +191,7 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                                 .fillMaxWidth()
                                 .height(sizes.row)
                                 .tap(onLongClick = { menuApp = item.app }) { open(item.app) }
-                                .padding(start = if (item.indent) 22.dp else 0.dp),
+                                .padding(start = if (item.indent) EDGE + 22.dp else EDGE, end = INDEX_ROOM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val dim = searching && item.app.key in hidden
@@ -200,7 +206,8 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                             Modifier
                                 .fillMaxWidth()
                                 .height(sizes.row)
-                                .tap(onLongClick = { menuFolder = item.folder }) { Store.toggleFolder(item.folder.id) },
+                                .tap(onLongClick = { menuFolder = item.folder }) { Store.toggleFolder(item.folder.id) }
+                                .padding(start = EDGE, end = INDEX_ROOM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             T(item.folder.name, sizes.item, Modifier.weight(1f))
@@ -208,10 +215,10 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                             Icon(if (item.open) R.drawable.ic_expand_less else R.drawable.ic_expand_more, size = 28.dp)
                         }
 
-                        is DividerItem -> Line(Modifier.padding(top = 8.dp, bottom = 8.dp))
+                        is DividerItem -> Line(Modifier.padding(start = EDGE, end = INDEX_ROOM, top = 8.dp, bottom = 8.dp))
 
                         is ActionItem -> Box(
-                            Modifier.fillMaxWidth().height(sizes.row).tap { item.run(); reset() },
+                            Modifier.fillMaxWidth().height(sizes.row).tap { item.run(); reset() }.padding(start = EDGE, end = INDEX_ROOM),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             T(item.text, sizes.date, color = Mono.dim)
@@ -242,6 +249,10 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(R.drawable.ic_settings, size = 27.dp)
+                // Un punto sobre el engranaje: hay una versión nueva de Sereno para instalar desde ajustes.
+                if (Updater.state is Updater.State.Available) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(7.dp).background(Mono.fg, CircleShape))
+                }
             }
         }
 
