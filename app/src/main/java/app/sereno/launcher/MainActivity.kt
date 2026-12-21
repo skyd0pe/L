@@ -21,6 +21,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalView
@@ -42,8 +44,11 @@ import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
 class SerenoApp : Application() {
+    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // Sin autocompletado de Android: al tocar un campo de texto mostraba su propio cartel claro.
+        ComposeUiFlags.isSemanticAutofillEnabled = false
         Store.init(this)
         Apps.init(this)
     }

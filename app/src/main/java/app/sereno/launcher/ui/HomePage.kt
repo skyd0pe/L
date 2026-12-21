@@ -106,12 +106,12 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.height(h * 0.055f))
 
-            // Hora y fecha dentro del círculo de batería, sobre el mismo margen izquierdo que las apps.
+            // Hora y fecha dentro del círculo de batería, centradas.
             // Tocar la hora abre las alarmas; la fecha, el calendario; el resto del círculo, la batería.
             ClockRing(
                 battery = battery,
                 showBattery = Store.showBattery,
-                modifier = Modifier.padding(start = APP_EDGE),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
                 onTap = { Launch.battery(context) },
             ) {
                 T(
@@ -129,7 +129,7 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
             val alarm = nextAlarm
             if (Store.showAlarm && alarm != null) {
                 Row(
-                    Modifier.padding(start = APP_EDGE - 6.dp).tap { Launch.alarms(context) }.padding(6.dp),
+                    Modifier.align(Alignment.CenterHorizontally).tap { Launch.alarms(context) }.padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(R.drawable.ic_alarm, size = 13.dp, color = Mono.dim)
@@ -278,7 +278,7 @@ private fun ClockRing(
     }
 }
 
-/** Margen izquierdo de las apps de inicio; el círculo del reloj se alinea con él. */
+/** Margen de las apps de inicio. */
 private val APP_EDGE = 18.dp
 
 /** En castellano y portugués la fecha lleva «de»: «domingo, 20 de diciembre». */
