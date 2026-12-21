@@ -73,6 +73,7 @@ fun T(
     weight: FontWeight = FontWeight.Normal,
     maxLines: Int = 1,
     strike: Boolean = false,
+    underline: Boolean = false,
     letterSpacing: TextUnit = TextUnit.Unspecified,
 ) {
     BasicText(
@@ -84,18 +85,23 @@ fun T(
             fontWeight = weight,
             fontFamily = LocalFont.current,
             letterSpacing = letterSpacing,
-            textDecoration = if (strike) TextDecoration.LineThrough else null,
+            textDecoration = when {
+                strike -> TextDecoration.LineThrough
+                underline -> TextDecoration.Underline
+                else -> null
+            },
         ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
+/** label: lo que dice TalkBack. Sin label, el ícono es decorativo (lo explica el texto de al lado). */
 @Composable
-fun Icon(@DrawableRes id: Int, modifier: Modifier = Modifier, size: Dp = 24.dp, color: Color = Mono.fg) {
+fun Icon(@DrawableRes id: Int, modifier: Modifier = Modifier, size: Dp = 24.dp, color: Color = Mono.fg, label: String? = null) {
     Image(
         painter = painterResource(id),
-        contentDescription = null,
+        contentDescription = label,
         modifier = modifier.size(size),
         colorFilter = ColorFilter.tint(color),
     )
@@ -157,21 +163,23 @@ fun Line(modifier: Modifier = Modifier, color: Color = Mono.line) {
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
-/** Interruptor mínimo: una píldora con borde, rellena cuando está activa. */
+/**
+ * Interruptor de trazo fino: una píldora de contorno. Encendido, la perilla es blanca y va a la derecha;
+ * apagado, gris y a la izquierda. El estado no depende solo del color.
+ */
 @Composable
 fun Toggle(on: Boolean, modifier: Modifier = Modifier) {
     val x by animateFloatAsState(if (on) 1f else 0f, label = "toggle")
     Box(
         modifier
             .size(width = 36.dp, height = 20.dp)
-            .border(1.dp, if (on) Mono.fg else Mono.dim, RoundedCornerShape(10.dp))
-            .background(if (on) Mono.fg else Color.Transparent, RoundedCornerShape(10.dp))
+            .border(1.2.dp, if (on) Mono.soft else Mono.dim, RoundedCornerShape(10.dp))
     ) {
         Box(
             Modifier
                 .padding(start = (3 + 16 * x).dp, top = 3.dp)
                 .size(14.dp)
-                .background(if (on) Mono.bg else Mono.dim, RoundedCornerShape(7.dp))
+                .background(if (on) Mono.fg else Mono.dim, RoundedCornerShape(7.dp))
         )
     }
 }

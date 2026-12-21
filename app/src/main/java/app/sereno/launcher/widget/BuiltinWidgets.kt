@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -48,7 +50,6 @@ import androidx.core.content.ContextCompat
 import app.sereno.launcher.R
 import app.sereno.launcher.data.Store
 import app.sereno.launcher.system.Launch
-import app.sereno.launcher.system.rememberBattery
 import app.sereno.launcher.system.rememberNow
 import app.sereno.launcher.system.rememberResumeCount
 import app.sereno.launcher.ui.Icon
@@ -69,8 +70,7 @@ val BUILTIN_WIDGETS = listOf(
     Triple("agenda", "Agenda", "tus próximos eventos"),
     Triple("calendar", "Calendario", "el mes, de un vistazo"),
     Triple("note", "Nota", "un texto que queda a mano"),
-    Triple("tasks", "Tareas", "una lista para tachar"),
-    Triple("battery", "Batería", "carga y tiempo restante"),
+    Triple("tasks", "Tareas", "una lista para tildar"),
 )
 
 fun builtinName(type: String) = BUILTIN_WIDGETS.firstOrNull { it.first == type }?.second ?: type
@@ -82,7 +82,6 @@ fun BuiltinWidget(type: String) {
         "calendar" -> MonthWidget()
         "note" -> NoteWidget()
         "tasks" -> TasksWidget()
-        "battery" -> BatteryWidget()
     }
 }
 
@@ -229,13 +228,18 @@ private fun MonthWidget() {
     val todayNum = today.get(Calendar.DAY_OF_MONTH)
 
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             T(
                 SimpleDateFormat("LLLL yyyy", Locale.getDefault()).format(month.time).lowercase(),
                 12.sp, Modifier.weight(1f).tap { offset = 0 }, color = Mono.dim, letterSpacing = 1.sp,
             )
-            T("‹", 18.sp, Modifier.tap { offset-- }.padding(horizontal = 14.dp), color = Mono.dim)
-            T("›", 18.sp, Modifier.tap { offset++ }.padding(horizontal = 14.dp), color = Mono.dim)
+            // Flechas de 48 dp de área cada una, para no errarles.
+            Box(Modifier.size(48.dp).tap { offset-- }, contentAlignment = Alignment.Center) {
+                Icon(R.drawable.ic_back, size = 20.dp, color = Mono.soft, label = "Mes anterior")
+            }
+            Box(Modifier.size(48.dp).tap { offset++ }, contentAlignment = Alignment.Center) {
+                Icon(R.drawable.ic_forward, size = 20.dp, color = Mono.soft, label = "Mes siguiente")
+            }
         }
         val names = (0 until 7).map { i ->
             val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_WEEK, (first - 1 + i) % 7 + 1) }
@@ -306,32 +310,32 @@ private fun TasksWidget() {
     var draft by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth()) {
         WidgetTitle("tareas")
+        // Una tarea hecha: caja tildada y texto en gris, nada más.
+        // Para borrar las hechas: mantener presionado el widget.
         Store.tasks.forEach { task ->
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .semantics { stateDescription = if (task.done) "hecha" else "pendiente" }
                     .tap { Store.toggleTask(task.id) }
-                    .padding(vertical = 7.dp),
+                    .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     Modifier
                         .size(15.dp)
                         .border(1.dp, if (task.done) Mono.dim else Mono.fg, RoundedCornerShape(3.dp))
-                        .background(if (task.done) Mono.dim else Color.Transparent, RoundedCornerShape(3.dp))
-                )
+                        .background(if (task.done) Mono.dim else Color.Transparent, RoundedCornerShape(3.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (task.done) Icon(R.drawable.ic_check, size = 13.dp, color = Mono.bg)
+                }
                 Spacer(Modifier.width(14.dp))
                 T(
                     task.text, 16.sp, Modifier.weight(1f),
                     color = if (task.done) Mono.dim else Mono.fg,
-                    strike = task.done,
                     maxLines = 3,
                 )
-                if (task.done) {
-                    Box(Modifier.size(30.dp).tap { Store.removeTask(task.id) }, contentAlignment = Alignment.Center) {
-                        Icon(R.drawable.ic_close, size = 16.dp, color = Mono.dim)
-                    }
-                }
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -345,44 +349,6 @@ private fun TasksWidget() {
                 draft = ""
             },
         )
-    }
-}
-
-// ---------------- Batería ----------------
-
-@Composable
-private fun BatteryWidget() {
-    val b by rememberBattery()
-    val context = LocalContext.current
-    Column(Modifier.fillMaxWidth().tap { Launch.battery(context) }) {
-        WidgetTitle("batería")
-        Row(verticalAlignment = Alignment.Bottom) {
-            T(b.level.toString(), 44.sp, weight = FontWeight.Light)
-            T("%", 18.sp, Modifier.padding(bottom = 8.dp, start = 2.dp), color = Mono.dim)
-            Spacer(Modifier.weight(1f))
-            val status = when {
-                b.full -> "cargada"
-                b.charging && b.minutesToFull > 0 -> "cargando · falta ${duration(b.minutesToFull)}"
-                b.charging -> "cargando"
-                b.level <= 15 -> "batería baja"
-                else -> ""
-            }
-            T(status, 13.sp, Modifier.padding(bottom = 10.dp), color = Mono.dim)
-        }
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Mono.faint)) {
-            Box(Modifier.fillMaxWidth(b.level / 100f).height(2.dp).background(Mono.fg))
-        }
-    }
-}
-
-private fun duration(minutes: Long): String {
-    val h = minutes / 60
-    val m = minutes % 60
-    return when {
-        h == 0L -> "$m min"
-        m == 0L -> "$h h"
-        else -> "$h h $m min"
     }
 }
 

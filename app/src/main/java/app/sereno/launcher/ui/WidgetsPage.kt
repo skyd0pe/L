@@ -146,6 +146,12 @@ private fun WidgetMenu(host: WidgetHost, w: WidgetItem, onDismiss: () -> Unit) {
                 Store.updateWidget(w.copy(tint = (w.tint + 1) % 3))
             }
         }
+        if (w.type == "tasks" && Store.tasks.any { it.done }) {
+            DialogOption("borrar las tareas hechas") {
+                Store.removeDoneTasks()
+                onDismiss()
+            }
+        }
         DialogOption("quitar", color = Mono.dim) {
             host.remove(w)
             onDismiss()

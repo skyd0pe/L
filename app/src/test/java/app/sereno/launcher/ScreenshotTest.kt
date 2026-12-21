@@ -121,7 +121,7 @@ class ScreenshotTest {
         Store.addTask("Llamar al dentista")
         Store.addTask("Pagar la luz")
         Store.toggleTask(Store.tasks.last().id)
-        listOf("calendar", "tasks", "note", "battery").forEach { Store.addWidget(WidgetItem("w-$it", it)) }
+        listOf("calendar", "tasks", "note").forEach { Store.addWidget(WidgetItem("w-$it", it)) }
         captureRoboImage("captures/3-widgets.png") {
             Frame {
                 val activity = LocalContext.current as ComponentActivity

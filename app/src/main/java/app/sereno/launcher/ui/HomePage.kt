@@ -36,9 +36,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +67,7 @@ import kotlin.math.hypot
 fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
     val context = LocalContext.current
     val sizes = LocalSizes.current
+    val haptics = LocalHapticFeedback.current
     val now by rememberNow()
     val battery by rememberBattery()
     val nextAlarm by rememberNextAlarm()
@@ -101,18 +106,18 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.height(h * 0.055f))
 
-            // Hora y fecha dentro del círculo de batería.
+            // Hora y fecha dentro del círculo de batería, sobre el mismo margen izquierdo que las apps.
             // Tocar la hora abre las alarmas; la fecha, el calendario; el resto del círculo, la batería.
             ClockRing(
                 battery = battery,
                 showBattery = Store.showBattery,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+                modifier = Modifier.padding(start = APP_EDGE),
                 onTap = { Launch.battery(context) },
             ) {
                 T(
                     clockText(context, now), sizes.clock,
                     Modifier.tap { Launch.alarms(context) },
-                    weight = FontWeight.Medium,
+                    weight = FontWeight.Light,
                 )
                 T(
                     dateText(now), sizes.date,
@@ -124,7 +129,7 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
             val alarm = nextAlarm
             if (Store.showAlarm && alarm != null) {
                 Row(
-                    Modifier.align(Alignment.CenterHorizontally).tap { Launch.alarms(context) }.padding(6.dp),
+                    Modifier.padding(start = APP_EDGE - 6.dp).tap { Launch.alarms(context) }.padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(R.drawable.ic_alarm, size = 13.dp, color = Mono.dim)
@@ -145,8 +150,11 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
                             Modifier
                                 .fillMaxWidth()
                                 .height(rowHeight)
-                                .tap(onLongClick = { menuApp = app }) { Launch.app(context, app) }
-                                .padding(horizontal = 18.dp),
+                                .tap(onLongClick = { menuApp = app }) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                    Launch.app(context, app)
+                                }
+                                .padding(horizontal = APP_EDGE),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             T(app.label, sizes.item)
@@ -158,7 +166,7 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
                                 .fillMaxWidth()
                                 .height(sizes.row)
                                 .tap { SettingsActivity.open(context, SettingsActivity.FAVORITES) }
-                                .padding(horizontal = 18.dp),
+                                .padding(horizontal = APP_EDGE),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             T("elegí tus apps de inicio", sizes.item, color = Mono.dim)
@@ -172,10 +180,10 @@ fun HomePage(reset: Int, onSwipeUp: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Box(Modifier.size(56.dp).tap { Launch.dialer(context) }, contentAlignment = Alignment.Center) {
-                    Icon(R.drawable.ic_call, size = 25.dp)
+                    Icon(R.drawable.ic_call, size = 25.dp, label = "Teléfono")
                 }
                 Box(Modifier.size(56.dp).tap { Launch.camera(context) }, contentAlignment = Alignment.Center) {
-                    Icon(R.drawable.ic_camera, size = 25.dp)
+                    Icon(R.drawable.ic_camera, size = 25.dp, label = "Cámara")
                 }
             }
         }
@@ -216,7 +224,7 @@ private fun ClockRing(
     val density = LocalDensity.current
     val locale = Locale.getDefault()
     val diameter = remember(sizes, font, locale, density) {
-        val clockStyle = TextStyle(fontSize = sizes.clock, fontFamily = font, fontWeight = FontWeight.Medium)
+        val clockStyle = TextStyle(fontSize = sizes.clock, fontFamily = font, fontWeight = FontWeight.Light)
         val dateStyle = TextStyle(fontSize = sizes.date, fontFamily = font)
         val clock = measurer.measure("00:00", clockStyle).size
         val cal = Calendar.getInstance()
@@ -225,7 +233,8 @@ private fun ClockRing(
             cal.set(field, if (field == Calendar.DAY_OF_WEEK) i + 1 else i)
             SimpleDateFormat(pattern, locale).format(cal.time)
         }.maxBy { measurer.measure(it, dateStyle).size.width }
-        val longest = "${widest("EEEE", Calendar.DAY_OF_WEEK, 7)}, 30 ${widest("MMMM", Calendar.MONTH, 12)}"
+        val de = if (dateWithDe(locale)) "de " else ""
+        val longest = "${widest("EEEE", Calendar.DAY_OF_WEEK, 7)}, 30 $de${widest("MMMM", Calendar.MONTH, 12)}"
         val date = measurer.measure(longest, dateStyle).size
         with(density) {
             val gap = 2.dp.toPx()
@@ -241,7 +250,13 @@ private fun ClockRing(
         t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "pulso").value
     } else 1f
 
-    Box(modifier.size(diameter).tap(onClick = onTap), contentAlignment = Alignment.Center) {
+    Box(
+        modifier
+            .size(diameter)
+            .then(if (showBattery) Modifier.semantics { contentDescription = "Batería ${battery.level} %" } else Modifier)
+            .tap(onClick = onTap),
+        contentAlignment = Alignment.Center,
+    ) {
         if (showBattery) {
             Canvas(Modifier.fillMaxSize()) {
                 val stroke = 1.6.dp.toPx()
@@ -263,7 +278,16 @@ private fun ClockRing(
     }
 }
 
-private fun dateText(now: Long) = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(now))
+/** Margen izquierdo de las apps de inicio; el círculo del reloj se alinea con él. */
+private val APP_EDGE = 18.dp
+
+/** En castellano y portugués la fecha lleva «de»: «domingo, 20 de diciembre». */
+private fun dateWithDe(locale: Locale) = locale.language == "es" || locale.language == "pt"
+
+private fun dateText(now: Long): String {
+    val locale = Locale.getDefault()
+    return SimpleDateFormat(if (dateWithDe(locale)) "EEEE, d 'de' MMMM" else "EEEE, d MMMM", locale).format(Date(now))
+}
 
 private fun is24h(context: android.content.Context) = when (Store.clockFormat) {
     1 -> false

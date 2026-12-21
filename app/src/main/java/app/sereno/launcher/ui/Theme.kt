@@ -16,14 +16,15 @@ import androidx.compose.ui.unit.sp
 import app.sereno.launcher.R
 import app.sereno.launcher.data.Store
 
-/** Paleta: negro puro, blanco y dos grises. Nada más. */
+/** Paleta: negro puro, blanco y grises. Nada más. */
 object Mono {
     val bg = Color(0xFF000000)
     val fg = Color(0xFFFFFFFF)
     val soft = Color(0xFFBDBDBD)
     val dim = Color(0xFF8A8A8A)
     val faint = Color(0xFF2A2A2A)
-    val line = Color(0xFFBDBDBD)
+    /** Líneas y separadores: oscuras, separan sin cortar la pantalla. */
+    val line = Color(0xFF3A3A3A)
 }
 
 @Immutable
@@ -46,9 +47,10 @@ val LocalSizes = staticCompositionLocalOf { sizesFor(1) }
 
 fun sizesFor(level: Int): Sizes = when (level) {
     // row: alto de cada app en las listas, que es también su zona de toque.
-    0 -> Sizes(item = 17.sp, row = 50.dp, clock = 36.sp, date = 11.sp, small = 11.sp)
-    2 -> Sizes(item = 22.sp, row = 60.dp, clock = 46.sp, date = 13.sp, small = 13.sp)
-    else -> Sizes(item = 19.sp, row = 54.dp, clock = 40.sp, date = 12.sp, small = 12.sp)
+    // clock: la hora es lo más grande de la pantalla y va en trazo fino (Light).
+    0 -> Sizes(item = 17.sp, row = 50.dp, clock = 46.sp, date = 11.sp, small = 11.sp)
+    2 -> Sizes(item = 22.sp, row = 60.dp, clock = 60.sp, date = 13.sp, small = 13.sp)
+    else -> Sizes(item = 19.sp, row = 54.dp, clock = 52.sp, date = 12.sp, small = 12.sp)
 }
 
 @Composable

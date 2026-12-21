@@ -42,7 +42,7 @@ object Store {
     var systemFont by mutableStateOf(false); private set
 
     // Gestos
-    var swapSides by mutableStateOf(false); private set        // false: menú a la izquierda, widgets a la derecha
+    var drawerRight by mutableStateOf(true); private set       // true: menú de apps a la derecha, widgets a la izquierda
     var swipeDownNotifications by mutableStateOf(true); private set
     var swipeUpSearch by mutableStateOf(true); private set
 
@@ -68,7 +68,7 @@ object Store {
         hideStatusBar = prefs.getBoolean("hideStatusBar", true)
         textSize = prefs.getInt("textSize", 1)
         systemFont = prefs.getBoolean("systemFont", false)
-        swapSides = prefs.getBoolean("swapSides", false)
+        drawerRight = prefs.getBoolean("drawerRight", true)
         swipeDownNotifications = prefs.getBoolean("swipeDownNotifications", true)
         swipeUpSearch = prefs.getBoolean("swipeUpSearch", true)
         autoKeyboard = prefs.getBoolean("autoKeyboard", false)
@@ -78,6 +78,8 @@ object Store {
         folders = readFolders()
         expanded = prefs.getStringSet("expanded", emptySet())!!.toSet()
         widgets = readWidgets()
+        // El widget de batería ya no existe: la batería se ve en el círculo del inicio.
+        if (widgets.any { it.type == "battery" }) saveWidgets(widgets.filterNot { it.type == "battery" })
         note = prefs.getString("note", "")!!
         tasks = readTasks()
     }
@@ -90,7 +92,7 @@ object Store {
     fun changeHideStatusBar(v: Boolean) { hideStatusBar = v; putBool("hideStatusBar", v) }
     fun changeTextSize(v: Int) { textSize = v; prefs.edit().putInt("textSize", v).apply() }
     fun changeSystemFont(v: Boolean) { systemFont = v; putBool("systemFont", v) }
-    fun changeSwapSides(v: Boolean) { swapSides = v; putBool("swapSides", v) }
+    fun changeDrawerRight(v: Boolean) { drawerRight = v; putBool("drawerRight", v) }
     fun changeSwipeDownNotifications(v: Boolean) { swipeDownNotifications = v; putBool("swipeDownNotifications", v) }
     fun changeSwipeUpSearch(v: Boolean) { swipeUpSearch = v; putBool("swipeUpSearch", v) }
     fun changeAutoKeyboard(v: Boolean) { autoKeyboard = v; putBool("autoKeyboard", v) }
@@ -245,6 +247,8 @@ object Store {
     fun toggleTask(id: String) = saveTasks(tasks.map { if (it.id == id) it.copy(done = !it.done) else it })
 
     fun removeTask(id: String) = saveTasks(tasks.filterNot { it.id == id })
+
+    fun removeDoneTasks() = saveTasks(tasks.filterNot { it.done })
 
     private fun saveTasks(list: List<TaskItem>) {
         tasks = list

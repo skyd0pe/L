@@ -39,6 +39,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -78,6 +80,7 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
     val sizes = LocalSizes.current
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
@@ -94,6 +97,7 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
     }
 
     fun open(app: AppEntry) {
+        haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
         Launch.app(context, app)
         reset()
     }
@@ -148,6 +152,7 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.weight(1f),
+                    placeholder = "buscar apps",
                     size = sizes.item,
                     imeAction = ImeAction.Go,
                     capitalize = false,
@@ -160,6 +165,20 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                         }
                     },
                 )
+                // Ajustes arriba, junto a la lupa: se abren poco y así no tapan la lista.
+                if (!searching) {
+                    val update = Updater.state is Updater.State.Available
+                    Box(
+                        Modifier.size(48.dp).tap { SettingsActivity.open(context, null) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(R.drawable.ic_settings, size = 25.dp, label = if (update) "Ajustes, hay una versión nueva" else "Ajustes")
+                        // Un punto sobre el engranaje: hay una versión nueva de Sereno para instalar desde ajustes.
+                        if (update) {
+                            Box(Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp).size(6.dp).background(Mono.fg, CircleShape))
+                        }
+                    }
+                }
                 Box(
                     Modifier.size(48.dp).tap {
                         if (searching) query = "" else {
@@ -169,7 +188,10 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (searching) R.drawable.ic_close else R.drawable.ic_search, size = 27.dp)
+                    Icon(
+                        if (searching) R.drawable.ic_close else R.drawable.ic_search, size = 25.dp,
+                        label = if (searching) "Borrar la búsqueda" else "Buscar",
+                    )
                 }
             }
 
@@ -178,13 +200,16 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
             ) {
                 items(items, key = { it.key }, contentType = { it::class }) { item ->
                     when (item) {
-                        is HeaderItem -> Box(Modifier.fillMaxWidth().height(sizes.row).padding(start = EDGE, end = INDEX_ROOM), contentAlignment = Alignment.CenterStart) {
-                            T(item.text, sizes.item, color = Mono.soft)
-                        }
+                        // Mismo estilo que los títulos de ajustes y widgets: chico, gris y en minúscula.
+                        is HeaderItem -> T(
+                            item.text, 12.sp,
+                            Modifier.padding(start = EDGE, end = INDEX_ROOM, top = 18.dp, bottom = 6.dp),
+                            color = Mono.dim, letterSpacing = 1.sp,
+                        )
 
                         is AppItem -> Row(
                             Modifier
@@ -206,13 +231,18 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                             Modifier
                                 .fillMaxWidth()
                                 .height(sizes.row)
+                                .semantics { stateDescription = if (item.open) "carpeta abierta" else "carpeta cerrada" }
                                 .tap(onLongClick = { menuFolder = item.folder }) { Store.toggleFolder(item.folder.id) }
                                 .padding(start = EDGE, end = INDEX_ROOM),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             T(item.folder.name, sizes.item, Modifier.weight(1f))
-                            if (item.count == 0) T("vacía", sizes.small, Modifier.padding(end = 8.dp), color = Mono.dim)
-                            Icon(if (item.open) R.drawable.ic_expand_less else R.drawable.ic_expand_more, size = 28.dp)
+                            // Cuántas apps tiene, en gris, al lado de la flecha.
+                            T(
+                                if (item.count == 0) "vacía" else item.count.toString(),
+                                (sizes.item.value - 3).sp, Modifier.padding(start = 8.dp, end = 6.dp), color = Mono.dim,
+                            )
+                            Icon(if (item.open) R.drawable.ic_expand_less else R.drawable.ic_expand_more, size = 24.dp)
                         }
 
                         is DividerItem -> Line(Modifier.padding(start = EDGE, end = INDEX_ROOM, top = 8.dp, bottom = 8.dp))
@@ -237,23 +267,6 @@ fun DrawerPage(visible: Boolean, searchSignal: Int) {
                     if (i != null) scope.launch { listState.scrollToItem(index[i].second) }
                 },
             )
-        }
-
-        if (!searching) {
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .size(52.dp)
-                    .tap { SettingsActivity.open(context, null) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(R.drawable.ic_settings, size = 27.dp)
-                // Un punto sobre el engranaje: hay una versión nueva de Sereno para instalar desde ajustes.
-                if (Updater.state is Updater.State.Available) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(7.dp).background(Mono.fg, CircleShape))
-                }
-            }
         }
 
         scrubLetter?.let {
@@ -285,6 +298,9 @@ private fun listItems(
     fun mark(letter: String) {
         if (index.lastOrNull()?.first != letter) index += letter to items.size
     }
+    // Índice: un punto para lo de arriba (recientes y carpetas), # para números y signos, después el abecedario.
+    val top = "•"
+    fun letterOf(label: String) = Text.initial(label).let { if (it[0].isDigit()) "#" else it }
 
     val visible = sorted.filter { it.key !in hidden }
     val byKey = visible.associateBy { it.key }
@@ -293,8 +309,8 @@ private fun listItems(
         val cutoff = System.currentTimeMillis() - RECENT_DAYS * 24 * 60 * 60 * 1000
         val recent = visible.filter { it.installTime > cutoff }.sortedByDescending { it.installTime }.take(3)
         if (recent.isNotEmpty()) {
-            mark("-")
-            items += HeaderItem("header-recent", "Instaladas recientemente")
+            mark(top)
+            items += HeaderItem("header-recent", "instaladas recientemente")
             recent.forEach { items += AppItem("recent:${it.key}", it) }
             items += DividerItem("divider-recent")
         }
@@ -305,14 +321,14 @@ private fun listItems(
     folders.sortedWith { a, b -> collator.compare(a.name, b.name) }.forEach { f ->
         val children = Text.sort(f.apps.mapNotNull { byKey[it] })
         inFolders += f.apps
-        mark(Text.initial(f.name))
+        mark(top)
         val open = f.id in expanded
         items += FolderItem("folder:${f.id}", f, open, children.size)
         if (open) children.forEach { items += AppItem("in:${f.id}:${it.key}", it, indent = true) }
     }
 
     visible.filter { it.key !in inFolders }.forEach { app ->
-        mark(Text.initial(app.label))
+        mark(letterOf(app.label))
         items += AppItem("app:${app.key}", app)
     }
     return items to index

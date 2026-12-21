@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -139,10 +144,10 @@ private fun MainSettings(go: (Screen) -> Unit, back: () -> Unit) {
         Section("gestos")
         ChoiceRow(
             "Abrir el menú de apps",
-            listOf("deslizando →", "deslizando ←"),
-            if (Store.swapSides) 1 else 0,
+            listOf("deslizando ←", "deslizando →"),
+            if (Store.drawerRight) 0 else 1,
             hint = "Los widgets quedan del lado contrario.",
-        ) { Store.changeSwapSides(it == 1) }
+        ) { Store.changeDrawerRight(it == 0) }
         ToggleRow("Deslizar ↓ baja las notificaciones", Store.swipeDownNotifications, Store::changeSwipeDownNotifications)
         ToggleRow("Deslizar ↑ abre el buscador", Store.swipeUpSearch, Store::changeSwipeUpSearch)
 
@@ -173,9 +178,9 @@ private fun FavoritesSettings(back: () -> Unit, pick: () -> Unit) {
                 val i = favorites.indexOf(key)
                 Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
                     T(app?.label ?: "(no instalada)", 18.sp, Modifier.weight(1f), color = if (app == null) Mono.dim else Mono.fg)
-                    SmallIcon(R.drawable.ic_up, enabled = i > 0) { Store.moveFavorite(key, -1) }
-                    SmallIcon(R.drawable.ic_down, enabled = i < favorites.lastIndex) { Store.moveFavorite(key, +1) }
-                    SmallIcon(R.drawable.ic_close) { Store.removeFavorite(key) }
+                    SmallIcon(R.drawable.ic_up, "Subir", enabled = i > 0) { Store.moveFavorite(key, -1) }
+                    SmallIcon(R.drawable.ic_down, "Bajar", enabled = i < favorites.lastIndex) { Store.moveFavorite(key, +1) }
+                    SmallIcon(R.drawable.ic_close, "Quitar del inicio") { Store.removeFavorite(key) }
                 }
             }
             item {
@@ -267,7 +272,7 @@ private fun TopBar(title: String, back: () -> Unit, trailing: String? = null) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(44.dp).tap(onClick = back), contentAlignment = Alignment.CenterStart) {
-            Icon(R.drawable.ic_back, size = 28.dp)
+            Icon(R.drawable.ic_back, size = 26.dp, label = "Volver")
         }
         Spacer(Modifier.width(4.dp))
         T(title, 26.sp, Modifier.weight(1f), weight = FontWeight.Light)
@@ -291,14 +296,26 @@ private fun ToggleRow(title: String, value: Boolean, onChange: (Boolean) -> Unit
     }
 }
 
+/** Todas las opciones a la vista, la elegida en blanco y subrayada: se cambia de un toque. */
 @Composable
 private fun ChoiceRow(title: String, options: List<String>, selected: Int, hint: String? = null, onSelect: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().tap { onSelect((selected + 1) % options.size) }.padding(vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            T(title, 17.sp, Modifier.weight(1f).padding(end = 12.dp), maxLines = 2)
-            T(options[selected.coerceIn(0, options.lastIndex)], 15.sp, color = Mono.soft)
-        }
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 2.dp)) {
+        T(title, 17.sp, maxLines = 2)
         if (hint != null) T(hint, 12.sp, Modifier.padding(top = 4.dp), color = Mono.dim, maxLines = 2)
+        FlowRow {
+            options.forEachIndexed { i, option ->
+                val on = i == selected
+                T(
+                    option, 15.sp,
+                    Modifier
+                        .semantics { this.selected = on; role = Role.RadioButton }
+                        .tap { onSelect(i) }
+                        .padding(top = 12.dp, bottom = 12.dp, end = 24.dp),
+                    color = if (on) Mono.fg else Mono.dim,
+                    underline = on,
+                )
+            }
+        }
     }
 }
 
@@ -340,11 +357,11 @@ private fun NavRow(title: String, value: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SmallIcon(id: Int, enabled: Boolean = true, onClick: () -> Unit) {
+private fun SmallIcon(id: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier.size(42.dp).then(if (enabled) Modifier.tap(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(id, size = 20.dp, color = if (enabled) Mono.fg else Mono.faint)
+        Icon(id, size = 20.dp, color = if (enabled) Mono.fg else Mono.faint, label = label)
     }
 }

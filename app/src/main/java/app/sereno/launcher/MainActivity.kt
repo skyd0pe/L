@@ -97,14 +97,14 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Tres páginas en fila. Por defecto: menú de apps a la izquierda (deslizar →),
- * inicio en el medio y widgets a la derecha (deslizar ←). Se puede invertir.
+ * Tres páginas en fila. Por defecto: widgets a la izquierda (deslizar →),
+ * inicio en el medio y menú de apps a la derecha (deslizar ←). Se puede invertir en ajustes.
  */
 @Composable
 private fun LauncherRoot(host: WidgetHost, homePresses: Int, animate: () -> Boolean) {
     val pager = rememberPagerState(initialPage = 1) { 3 }
     val scope = rememberCoroutineScope()
-    val drawerIndex = if (Store.swapSides) 2 else 0
+    val drawerIndex = if (Store.drawerRight) 2 else 0
     val widgetsIndex = 2 - drawerIndex
     var searchSignal by remember { mutableIntStateOf(0) }
 
