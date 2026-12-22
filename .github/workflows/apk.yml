@@ -1,37 +1,63 @@
-# Compila el launcher en cada push. En main, además, publica la versión como
+# Compila el launcher en cada push. En main, además, lo firma y publica la versión como
 # "release" con su APK: de ahí la baja el botón "Actualizar Sereno" de ajustes.
+#
+# Son dos trabajos separados a propósito: el que compila ejecuta código de terceros
+# (Gradle, plugins, librerías), así que no ve la llave ni puede escribir en el repo.
 name: APK
 
 on:
   push:
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v4
+      # Acciones fijadas a un commit exacto: una etiqueta se puede mover, un commit no.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - name: Compilar APK
         run: ./gradlew assembleRelease --no-daemon -PbuildNumber=${{ github.run_number }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: sereno-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: sereno-sin-firmar
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+
+  publicar:
+    needs: apk
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Bajar el APK compilado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --name sereno-sin-firmar --dir sin-firmar
+      - name: Firmar
+        env:
+          SERENO_KEY: ${{ secrets.SERENO_KEY }}
+        run: firma/firmar.sh sin-firmar/app-release-unsigned.apk sereno.apk
       - name: Publicar la versión
-        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ github.run_number }}
           NOTES: ${{ github.event.head_commit.message }}
-        run: |
-          cp app/build/outputs/apk/release/app-release.apk sereno.apk
-          gh release create "v$BUILD" sereno.apk --title "Sereno $BUILD" --notes "$NOTES" --target "$GITHUB_SHA"
+        run: gh release create "v$BUILD" sereno.apk --title "Sereno $BUILD" --notes "$NOTES" --target "$GITHUB_SHA"

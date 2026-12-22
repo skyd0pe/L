@@ -12,7 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "app.sereno.launcher"
-        minSdk = 26
+        // Android 9: el primero que entiende el cambio de llave (firma v3).
+        minSdk = 28
         targetSdk = 36
         // GitHub Actions pasa el número de compilación (-PbuildNumber): cada versión es mayor
         // que la anterior y el botón "Actualizar Sereno" sabe cuál es la nueva. A mano queda en 1.
@@ -21,26 +22,13 @@ android {
         versionName = "1.$build"
     }
 
-    // Llave fija para que cada versión nueva se instale encima de la anterior
-    // sin perder favoritos, carpetas ni widgets.
-    signingConfigs {
-        create("sereno") {
-            storeFile = file("sereno.keystore")
-            storePassword = "sereno"
-            keyAlias = "sereno"
-            keyPassword = "sereno"
-        }
-    }
-
+    // El APK de release sale sin firmar: lo firma firma/firmar.sh con la llave privada,
+    // que no está en el repo.
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("sereno")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("sereno")
         }
     }
 

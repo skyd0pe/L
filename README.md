@@ -27,7 +27,7 @@ Los lados se pueden invertir en Ajustes → Gestos.
 
 ```sh
 ./gradlew assembleRelease
-# APK: app/build/outputs/apk/release/app-release.apk
+# APK: app/build/outputs/apk/release/app-release-unsigned.apk (sin firmar)
 ```
 
 También lo compila GitHub Actions (`.github/workflows/apk.yml`) en cada push:
@@ -43,7 +43,11 @@ la segunda actualización puede instalarse sin preguntar.
 
 Capturas de cada pantalla sin teléfono (Robolectric): `./gradlew testDebugUnitTest` → `captures/`.
 
-La llave de firma (`app/sereno.keystore`) está en el repo a propósito: así cada versión nueva
-se instala encima de la anterior sin perder favoritos, carpetas ni widgets.
+## Firma
+
+La llave privada **no** está en el repo: vive en el secreto `SERENO_KEY` de GitHub Actions, que solo
+usa el paso que publica en `main`. Sin ella no se puede sacar una versión que Android acepte como
+actualización, así que guardá una copia. Las versiones hasta la v6 usaron una llave que era pública;
+`firma/linaje.bin` hace que la nueva se instale encima sin perder datos. Hace falta Android 9 o más.
 
 La tipografía Montserrat se distribuye bajo la SIL Open Font License (`FONT_LICENSE_OFL.txt`).
